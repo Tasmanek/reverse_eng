@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTD · Blokowanie publikacji zasobów</title>
+<style>
+:root{color-scheme:light;--ink:#17263a;--sub:#435469;--paper:#f0f4f8;--line:#cbd6e2;--blue:#174e83;--green:#e2f4eb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.58 system-ui,sans-serif}
+header{background:#142c46;color:#fff;padding:3rem max(1.2rem,calc((100vw - 1060px)/2)) 2rem}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.13;margin:.3rem 0 1rem}header p{max-width:76ch}nav{display:flex;flex-wrap:wrap;gap:.45rem 1rem}nav a{color:#dbeeff}
+main{width:min(1060px,calc(100% - 2rem));margin:1.4rem auto 3rem}section{margin:1.15rem 0;padding:clamp(1rem,3vw,2rem);background:white;border:1px solid var(--line);border-radius:1rem}h2,h3{line-height:1.25}h2{margin-top:0}p,li{max-width:90ch}li+li{margin-top:.55rem}a{color:var(--blue)}.intro{background:var(--green)}.note{color:var(--sub)}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:660px}caption{text-align:left;margin-bottom:.6rem}th,td{text-align:left;vertical-align:top;padding:.7rem;border-bottom:1px solid var(--line)}thead{background:#e8f0f9}tbody th{width:17%}
+details{border-top:1px solid var(--line);padding:.75rem 0}summary{cursor:pointer;font-weight:650}summary:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #0064b0;outline-offset:3px}label{display:block;font-weight:650}select{font:inherit;max-width:100%;padding:.4rem;background:white;border:1px solid #607c95;border-radius:.35rem}output{display:block;margin-top:1rem;background:#edf4fc;padding:1rem;border-radius:.5rem}output p{margin:0 0 .45rem}output p:last-child{margin:0}code{overflow-wrap:anywhere}footer{color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+<p>OTD · Panel administracyjny i import danych</p>
+<h1>Blokowanie publikacji zasobów o niskiej otwartości</h1>
+<p>Porównanie permanentnego oznaczenia zasobu jako usunięty, nowego statusu i wykorzystania istniejącego szkicu z osobną decyzją o dopuszczeniu.</p>
+<nav aria-label="Spis treści"><a href="#kod">Ustalenia z kodu</a><a href="#warianty">Porównanie wariantów</a><a href="#scenariusze">Przypadki</a><a href="#proces">Proponowany proces</a><a href="#testy">Weryfikacja</a></nav>
+</header>
+<main>
+<section class="intro">
+<h2>Rekomendacja</h2>
+<p><strong>Zachować istniejący szkic i dodać stan kwalifikacji oraz akcję „Podmień plik i sprawdź ponownie”.</strong> Nowy zasób pozostaje niepubliczny do zakończenia kontroli. Po negatywnej ocenie użytkownik widzi przyczynę i może poprawić zgłoszenie. Status publikacji zachowuje dotychczasowe wartości.</p>
+<p>Kod pozwala wskazać miejsca zmian i ryzyka regresji. Stwierdzenie, że permanentne usuwanie będzie globalnie tańsze lub bezpieczniejsze, wymaga estymacji obu wdrożeń. Oba warianty potrzebują zabezpieczenia przed publikacją w czasie oczekiwania na ocenę.</p>
+</section>
+<section id="kod">
+<h2>Co potwierdza backend 2.62.3</h2>
+<details open><summary>Ręczne dodanie i filtr rozszerzenia oraz MIME</summary>
+<p>Obecny formularz dodawania sprawdza listę obsługiwanych rozszerzeń i archiwa chronione hasłem. Metoda <code>clean_file</code> nie stosuje progu 1 na podstawie MIME. Projektowany filtr powinien działać po stronie serwera przy zapisie i objąć też dodawanie w formularzu zbioru. Komunikat przy samym wyborze pliku może uprzedzić o problemie. Komunikat po odrzuceniu powinien wskazać wykryty format i możliwość wyboru innego pliku.</p>
+<p>Filtr traktuj jako wczesną kontrolę formatów jednoznacznie odrzucanych. Ocena archiwów i formatów analizowanych na podstawie treści może wymagać pełnego przetworzenia. Uzgodnij regułę rozbieżności rozszerzenia z wykrytym MIME oraz zestaw formatów objętych filtrem.</p>
+<p><a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/forms.py#L698">Walidacja dodawanego pliku i formularz osadzony</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/score_computation/score_calculation.py#L24">Analiza archiwum i ocena formatu</a></p></details>
+<details open><summary>Stopień 0, oczekiwanie i ukończona ocena</summary>
+<p>Pole stopnia jest liczbą z domyślną wartością 0. Algorytm może także zwrócić rzeczywiste 0, m.in. gdy brak formatu zasobu. Odczyt samego pola nie pozwala ustalić, czy zadanie jeszcze czeka, zakończyło się błędem, czy wyliczyło 0. Punkty wejścia zapisują ocenę przed planowaniem aktualizacji wyszukiwarki i RDF, ale sam zapis stopnia może nastąpić mimo niepowodzenia wcześniejszego etapu. Osobne zadanie tworzenia pochodnych może później podnieść wynik. Przy plikach wynik zasobu jest wyliczany z ocen jego plików.</p>
+<p><a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L464">Wartość początkowa</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L1046">Algorytm wyniku zasobu</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/tasks/entrypoint_res.py#L101">Ścieżka linku</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/tasks/entrypoint_res_file.py#L97">Ścieżka pliku</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/tasks/process_resource_file_data.py#L43">Późniejsze przeliczenie po konwersji</a></p></details>
+<details><summary>Szkic i podmiana istniejącego pliku</summary>
+<p>Model rozpoznaje statusy <code>draft</code> i <code>published</code>. W standardowej edycji istniejącego zasobu plik główny i link są tylko do odczytu, niezależnie od statusu szkicu. Zapis administracyjny potrafi użyć <code>update_or_create</code> dla pliku przekazanego przez formularz, ale to nie daje gotowej funkcji podmiany. Sygnał nowego pliku głównego uruchamia standardową walidację, gdy plik właśnie utworzono i zasób jest opublikowany. Podmiana w szkicu wymaga więc jawnego zlecenia oceny, także przy aktualizacji istniejącego wpisu pliku.</p>
+<p><a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L111">Statusy</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/admin.py#L571">Pola tylko do odczytu</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/admin.py#L880">Zapis pliku</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L2011">Sygnał walidacji pliku</a></p></details>
+<details><summary>Permanentne usunięcie i wpływ statusu publikacji</summary>
+<p>Wywołanie <code>delete(permanent=True)</code> w domyślnej ścieżce logicznego usuwania ustawia flagi i zapisuje rekord w bazie. Istnieje też osobna ścieżka twardego usuwania, więc twierdzenie „nic nigdy nie jest kasowane z bazy” byłoby za szerokie. Standardowa lista pomija permanentnie usunięte rekordy i zwykły kosz ich nie obejmuje. Mechanizm może oznaczyć powiązane obiekty i zleca usunięcie indeksu danych tabelarycznych. Dla wcześniej opublikowanego zasobu przejście do wycofania może ponadto objąć RDF, wyszukiwarkę, harmonogram, archiwum zbioru i obserwujących. Całego tego kosztu nie można przypisać automatycznie nowemu, nigdy niepublicznemu rekordowi.</p>
+<p><a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/core/models.py#L20">Usuwanie logiczne i twarde</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/core/db/managers.py#L51">Zwykły kosz</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/core/db/models.py#L551">Warunek wycofania i stan permanentny</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/core/db/models.py#L640">Obsługa obiektów powiązanych</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L343">Sygnały publikacji i wycofania</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/models.py#L1609">Usuwanie indeksu danych</a></p></details>
+<details><summary>Import i dostęp publiczny</summary>
+<p>Importer może aktualizować istniejący rekord przez <code>raw</code>, także po oznaczeniu usunięcia. Wspólna ścieżka dopasowuje rekord po zbiorze i identyfikatorze zewnętrznym albo korzysta z identyfikatora wewnętrznego. Aktualizuje przekazane pola. Kod tej ścieżki nie gwarantuje automatycznego zdjęcia flag usunięcia po poprawie źródła. Rekord importowany otrzymuje jako autora konto techniczne. Import ma skonfigurowane adresy kontaktowe, więc komunikatu o blokadzie importu nie należy adresować na podstawie samego autora zasobu.</p>
+<p>Zapis ze statusem opublikowanym może uruchomić efekty publikacji przed końcem oceny. Dotyczy to m.in. wyszukiwarki i RDF. Ścieżka bezpośredniego pobrania pliku oraz dobór plików do archiwum zbioru stosują warunki publiczności. Testy blokady muszą objąć także te kanały.</p>
+<p><a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/harvester/models.py#L601">Aktualizacja i dopasowanie importu</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/harvester/models.py#L257">Konto techniczne</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/harvester/models.py#L282">Adresy kontaktowe</a> · <a href="../../ba-code-mapper/source_snapshots/mcod/backend/2.62.3/98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree/mcod/resources/managers.py#L229">Dobór plików i publiczne pobranie</a></p></details>
+</section>
+<section id="warianty">
+<h2>Porównanie wariantów</h2>
+<div class="scroll"><table>
+<caption>Ocena zakresu zmian na podstawie kodu. Wielkość prac i wydajność wymagają pomiaru.</caption>
+<thead><tr><th scope="col">Obszar</th><th scope="col">A · Permanentne usunięcie</th><th scope="col">B · Nowy status zasobu</th><th scope="col">C · Szkic i stan kwalifikacji</th></tr></thead>
+<tbody>
+<tr><th scope="row">Moment blokady</th><td>Oznaczenie usunięcia po udokumentowanym odrzuceniu. Potrzebne wcześniejsze wstrzymanie publikacji.</td><td>Nowy status może wyrażać blokadę. Trzeba określić przejścia i zachowanie wszystkich ścieżek publicznych.</td><td>Zasób pozostaje w szkicu. Oczekiwanie, odrzucenie i błąd są widoczne jako wyniki procesu.</td></tr>
+<tr><th scope="row">Poprawa zgłoszenia</th><td>Rekord znika ze standardowej listy. Poprawa tego samego zasobu wymaga osobnego procesu, szczególnie w imporcie.</td><td>Można zachować ten sam rekord. Potrzebna funkcja podmiany pliku lub ponownej oceny.</td><td>Ten sam rekord, przyczyna w panelu i dedykowana akcja dla uprawnionego użytkownika. Import poprawia pozycję u źródła.</td></tr>
+<tr><th scope="row">Regresja</th><td>Wykorzystuje istniejące API usuwania. Dochodzą skutki uboczne usuwania, ponowny import, e-mail i kontrola publikacji.</td><td>Szerszy zakres przeglądu przez przejścia oparte jawnie na <code>draft</code> i <code>published</code>, formularze, umowy importu XML i zdarzenia. Zakres zmian w każdym miejscu wymaga sprawdzenia.</td><td>Zachowuje obecny model statusów. Zmiany obejmują zlecanie oceny szkicu, akcję podmiany, blokadę publikacji, import i informację w panelu.</td></tr>
+<tr><th scope="row">Kolejka i UX</th><td>Użytkownik może dostać spóźniony e-mail i stracić możliwość poprawy przez zwykły ekran edycji.</td><td>Można pokazać oczekiwanie i odrzucenie. Nowy status sam nie przyspiesza oceny.</td><td>Oczekiwanie widać od zapisu. Powód i działania naprawcze są dostępne bez czekania na e-mail.</td></tr>
+<tr><th scope="row">Najlepsze zastosowanie</th><td>Gdy biznes wymaga definitywnego odrzucenia zgłoszenia i akceptuje ponowne zgłoszenie jako drogę naprawy.</td><td>Gdy blokada ma odrębne znaczenie w całym cyklu życia i kontraktach systemu.</td><td>Gdy celem jest bezpieczna publikacja oraz możliwość poprawienia zgłoszenia na tym samym rekordzie.</td></tr>
+</tbody></table></div>
+<details><summary>Alternatywa D · Oddzielne niepubliczne zgłoszenie</summary>
+<p>Zapisać materiał do oceny jako osobne zgłoszenie i utworzyć lub zaktualizować zasób dopiero po dopuszczeniu. Daje to wyraźne oddzielenie danych roboczych od publicznych i możliwość utrzymania ostatniej dopuszczonej wersji podczas oceny aktualizacji. Wymaga własnego cyklu życia, uprawnień, retencji plików, dopasowania importu i obsługi awarii promocji. Rozważyć przede wszystkim dla aktualizacji istniejącej publikacji, jeśli zachowanie starej wersji jest wymaganiem i jest dozwolone dla danego rodzaju danych.</p></details>
+<details><summary>Alternatywa E · Wstrzymanie publikacji do ręcznego zatwierdzenia</summary>
+<p>System oblicza ocenę automatycznie i pokazuje wynik w szkicu. Publikacja po wyniku dopuszczającym wymaga osobnego działania uprawnionego użytkownika. To upraszcza decyzję o automatycznym opublikowaniu zgłoszenia, ale dodaje pracę operatorom. Przy codziennej publikacji i imporcie masowym ten wariant ma sens głównie dla wyjątków lub pilotażu.</p></details>
+</section>
+<section id="scenariusze">
+<h2>Sprawdź przypadek</h2>
+<label for="case">Wybierz zdarzenie</label>
+<select id="case">
+<option value="waiting">Kolejka opóźnia ocenę</option><option value="rejected">Ocena zakończona stopniem 1</option><option value="error">Ocena kończy się błędem technicznym</option><option value="pass">Ocena kończy się stopniem 2–5</option><option value="imported">Import ponownie zgłasza tę samą pozycję</option><option value="changed">Nowy plik przed zakończeniem poprzedniej oceny</option><option value="public">Aktualizacja zasobu już opublikowanego</option>
+</select>
+<output id="result" for="case" aria-live="polite"></output>
+<noscript><p>Scenariusze są również opisane w procesie i weryfikacji poniżej.</p></noscript>
+</section>
+<section id="proces">
+<h2>Proponowany proces</h2>
+<ol>
+<li><strong>Ręczne dodanie.</strong> Po stronie serwera odrzuć przy zapisie pliki spełniające uzgodnioną regułę formatu stopnia 1. Pokaż błąd przy polu pliku i zachowaj uzupełnione metadane w formularzu. Zgłoszenie przechodzące filtr oraz materiał przyjęty z importu zapisz jako niepubliczne.</li>
+<li><strong>Zapis i kolejka.</strong> Zapamiętaj intencję publikacji, wersję danych i czas przyjęcia. Zleć walidację po zatwierdzeniu zapisu także dla szkicu. Pokaż „Oczekuje na ocenę” od razu. Dopóki ocena trwa, blokuj publikację i publiczny dostęp.</li>
+<li><strong>Decyzja dla danej wersji.</strong> Ustal, na które przewidziane konwersje proces czeka i co oznacza ich błąd. Odróżnij ukończone 0–1 od oczekiwania i błędu technicznego. Odrzuć spóźniony wynik dla starszej wersji. Wynik 2–5 dopuszcza publikację po spełnieniu pozostałych kontroli, jeśli użytkownik lub źródło jej zażądało i zbiór może być publiczny.</li>
+<li><strong>Poprawa i ponowienie.</strong> Udostępnij uprawnionemu użytkownikowi podmianę pliku w zablokowanym szkicu. Zmiana rozpoczyna nową kwalifikację. Dla importu zachowaj identyfikator, pokaż powód w raporcie i przyjmij poprawę ze źródła. Ponowny import tego samego materiału zachowuje decyzję. Uzgodnij, jak wykrywać zmianę treści pod niezmienionym URL-em, np. na podstawie sygnału źródła lub okresowej kontroli.</li>
+<li><strong>Komunikacja i termin publikacji.</strong> Dla ręcznego zgłoszenia pokaż wynik i działanie naprawcze w panelu oraz wyślij najwyżej jeden e-mail o odrzuceniu danej wersji. Import raportuj zbiorczo kontaktom źródła. Błędy techniczne loguj i ponawiaj z limitem. Alert operacyjny grupuj dla utrzymujących system, jeśli wiek najstarszych zadań lub czas do publikacji przekracza uzgodniony próg. Próg ustal z wyprzedzeniem względem dobowego terminu, na podstawie czasu od przyjęcia do decyzji i czasu pozostałego na poprawę.</li>
+</ol>
+</section>
+<section id="testy">
+<h2>Warunki wdrożenia i weryfikacja</h2>
+<ul>
+<li>Uzgodnić zakres pierwszego wdrożenia. Nowe zgłoszenie oraz aktualizacja już opublikowanego zasobu mają inne konsekwencje. Dla aktualizacji zdecydować, czy utrzymać ostatnią dopuszczoną wersję, czy czasowo wycofać zasób. Ujęcie tego w MVP wymaga oddzielnej estymacji.</li>
+<li>Zweryfikować bezpośredni formularz dodawania, formularz zasobu w zbiorze oraz oba kanały importu CKAN i XML. Uwzględnić rozbieżność nazwy i MIME, archiwum, wynik zmieniony po konwersji, błąd odczytu oraz początkowe 0.</li>
+<li>Sprawdzić dostęp przed decyzją przez portal, API, wyszukiwarkę, RDF, bezpośredni link do pliku i ZIP całego zbioru. Po dopuszczeniu sprawdzić, czy pojawia się wyłącznie zatwierdzona wersja i czy publikacja respektuje status zbioru.</li>
+<li>Zasymulować opóźnienie kolejki, równoległą poprawę, powtórzenie importu i duplikat zadania. Oczekiwane efekty to aktualna decyzja dla właściwej wersji, brak powielonych maili i możliwość poprawienia zasobu bez utraty rekordu w wariancie C.</li>
+<li>Jeśli wybrany zostanie wariant A, sprawdzić również skutki usuwania dla zasobu nigdy niepublicznego i wcześniej publikowanego, raport importu oraz obsługę poprawionej pozycji z tym samym identyfikatorem. W e-mailu opisać faktyczne działanie, przyczynę i drogę ponownego zgłoszenia.</li>
+</ul>
+</section>
+<footer>Podstawa analizy: lokalna migawka backendu 2.62.3, założenia przekazane w rozmowie i <a href="RYZYKA_USUWANIA_ZASOBOW_STOPIEN_0_1.html">wcześniejsza analiza lokalna</a>. Lokalna analiza jest materiałem roboczym. Nie potwierdzono formalnych wyjątków od progu, czasu kolejek na produkcji ani kosztu wdrożenia.</footer>
+</main>
+<script>
+const cases = {
+  waiting: ['A · Rekord powinien czekać bez publikacji. Początkowe 0 nie uruchamia usunięcia.', 'B i C · Panel od razu pokazuje oczekiwanie. Alert zależy od czasu do decyzji i terminu publikacji.'],
+  rejected: ['A · Zasób oznaczony jako permanentnie usunięty po zakończonej ocenie. Komunikat podaje konsekwencję i sposób ponownego zgłoszenia.', 'B i C · Zasób pozostaje niepubliczny. Użytkownik widzi przyczynę i może zgłosić poprawioną wersję.'],
+  error: ['Wszystkie warianty · Materiał pozostaje niepubliczny. Błąd techniczny trafia do logu i może zostać ponowiony.', 'Nie uruchamiać permanentnego usunięcia z powodu timeoutu lub braku zapisanego wyniku.'],
+  pass: ['Wszystkie warianty · Publikacja jest możliwa po pozostałych obowiązkowych kontrolach, jeśli istnieje intencja publikacji i zbiór jest publiczny.'],
+  imported: ['A · Import może odszukać usunięty rekord. Poprawa w źródle wymaga jawnego procesu wznowienia kwalifikacji i decyzji o odblokowaniu.', 'B i C · Ten sam identyfikator zachowuje stan, gdy materiał się nie zmienił. Zmiana materiału uruchamia ocenę nowej wersji.'],
+  changed: ['Wszystkie warianty · Spóźniony wynik starego zadania nie może odrzucić ani dopuścić nowego pliku. Decyzję zapisz tylko dla aktualnej wersji.'],
+  public: ['Decyzja biznesowa · Zachować ostatnią dopuszczoną wersję lub czasowo wycofać zasób.', 'Zachowanie wersji publicznej wymaga oddzielenia aktualizacji roboczej. Czasowe wycofanie wymaga spójnej obsługi indeksów, pobrań i archiwum.']
+};
+const selector = document.querySelector('#case');
+const result = document.querySelector('#result');
+function showCase() {
+  result.replaceChildren(...cases[selector.value].map(text => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    return paragraph;
+  }));
+}
+selector.addEventListener('change', showCase);
+showCase();
+</script>
+</body>
+</html>
