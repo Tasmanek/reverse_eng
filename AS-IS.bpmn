@@ -1,0 +1,2280 @@
+<?xml version='1.0' encoding='utf-8'?>
+<bpmn:definitions xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_AS_IS" targetNamespace="urn:dane-gov:publikacja:as-is" exporter="Model procesów dane.gov.pl">
+  <bpmn:collaboration id="Collaboration" name="AS-IS — publikacja zasobów">
+    <bpmn:documentation>mcod backend 2.62.3 / 98b9855d7b47cb8fd8680ab70c6114f138ac46123ea1541fbce2664866f09578-tree. Stan istniejący.</bpmn:documentation>
+    <bpmn:participant id="ckan_Pool" name="Import danych z CKAN" processRef="ckan_Process" />
+    <bpmn:participant id="xml_Pool" name="Import danych z XML" processRef="xml_Process" />
+    <bpmn:participant id="manual_Pool" name="Ręczna konfiguracja zasobu — Panel Admina" processRef="manual_Process" />
+  </bpmn:collaboration>
+  <bpmn:process id="ckan_Process" name="Import danych z CKAN" isExecutable="false">
+    <bpmn:laneSet id="ckan_Lanes">
+      <bpmn:lane id="ckan_Lane0" name="Administrator">
+        <bpmn:flowNodeRef>ckan_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_config</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_active</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_noactivation</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="ckan_Lane1" name="Automatyzacja — Celery">
+        <bpmn:flowNodeRef>ckan_timer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_due</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_needed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_noimport</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="ckan_Lane2" name="Harvester — pobranie i walidacja">
+        <bpmn:flowNodeRef>ckan_checkactive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_inactive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_fetch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_bad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_badend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_items</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="ckan_Lane3" name="Katalog danych">
+        <bpmn:flowNodeRef>ckan_dataset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_intent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_draftend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_waspublic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_sync</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_summary</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_finish</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="ckan_Lane4" name="Przygotowanie zasobu — Celery">
+        <bpmn:flowNodeRef>ckan_dispatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_noprep</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_url</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_verified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_norefresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_refresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_refresh_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_refresh_rdf</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="ckan_Lane5" name="Publikacja i zadania w tle">
+        <bpmn:flowNodeRef>ckan_signalfork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_rdf</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_notice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ckan_nozip</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="ckan_start" name="Konfiguracja źródła">
+      <bpmn:outgoing>ckan_flow_001</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="ckan_config" name="Skonfiguruj i zapisz źródło CKAN">
+      <bpmn:incoming>ckan_flow_001</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_002</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ckan_active" name="Nowe aktywne / aktywowane?" gatewayDirection="Diverging">
+      <bpmn:incoming>ckan_flow_002</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_005</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_006</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ckan_noactivation" name="Zapis bez importu">
+      <bpmn:incoming>ckan_flow_005</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="ckan_timer" name="Termin przeglądu">
+      <bpmn:outgoing>ckan_flow_003</bpmn:outgoing>
+      <bpmn:timerEventDefinition />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="ckan_due" name="Sprawdź aktywność i termin importu">
+      <bpmn:incoming>ckan_flow_003</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_004</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ckan_needed" name="Import należny?" gatewayDirection="Diverging">
+      <bpmn:incoming>ckan_flow_004</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_007</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_008</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ckan_noimport" name="Koniec cyklu">
+      <bpmn:incoming>ckan_flow_007</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="ckan_checkactive" name="Źródło nadal aktywne?" gatewayDirection="Diverging">
+      <bpmn:incoming>ckan_flow_006</bpmn:incoming>
+      <bpmn:incoming>ckan_flow_008</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_009</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_010</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ckan_inactive" name="Pomiń nieaktywne źródło">
+      <bpmn:incoming>ckan_flow_009</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="ckan_fetch" name="Pobierz API i odczytaj JSON">
+      <bpmn:documentation>mcod/harvester/models.py: import źródła; mcod/harvester/serializers.py</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_010</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_011</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_verify" name="Zweryfikuj cały wykaz i opisy zasobów">
+      <bpmn:incoming>ckan_flow_011</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_012</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ckan_valid" name="Wykaz poprawny?" gatewayDirection="Diverging">
+      <bpmn:incoming>ckan_flow_012</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_000</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_013</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ckan_bad" name="Zapisz błąd importu; zachowaj katalog">
+      <bpmn:incoming>ckan_flow_013</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_014</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ckan_badend" name="Import przerwany">
+      <bpmn:incoming>ckan_flow_014</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="ckan_items" name="Waliduj rekordy osobno; zbierz przyjęte pozycje">
+      <bpmn:documentation>mcod/harvester/models.py: niepoprawne rekordy CKAN są odrzucane indywidualnie; wynik importu może być częściowy.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_000</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_015</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_dataset" name="Zapisz status zbioru; domyślnie Opublikowany">
+      <bpmn:documentation>mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_015</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_016</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ckan_intent" name="Zasób ma być publikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema. Zbiór w Szkicu wymusza Szkic zasobu. XML może przekazać @status zasobu. CKAN nie mapuje statusu zasobu; stosuje się stan modelu.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_016</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_017</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_022</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ckan_draft" name="Zapisz zasób jako Szkic">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. Przy przejściu z opublikowanego na szkic uruchamia się obsługa usunięcia z publikacji.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_017</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_018</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ckan_draftend" name="Zapis roboczy">
+      <bpmn:incoming>ckan_flow_020</bpmn:incoming>
+      <bpmn:incoming>ckan_flow_021</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="ckan_waspublic" name="Poprzednio opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_018</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_019</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_020</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ckan_withdraw" name="Zleć usunięcie z ES i RDF, ZIP i powiadomienia">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji. mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_019</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_021</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_save" name="Zapisz zasób jako Opublikowany">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_022</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_023</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_026</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_035</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_sync" name="Wycofaj nieobecne pozycje z importu">
+      <bpmn:documentation>Odrębne od oceny przyjętej wersji. Wycofanie może uruchomić aktualizację katalogu i ZIP także dla importu CKAN.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_023</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_024</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_summary" name="Zapisz wynik i liczniki importu">
+      <bpmn:documentation>mcod/harvester/models.py: DataSourceImport.save. Wynik OK lub, przy odrzuconych rekordach i opisie błędów, OK_PARTIAL; awaria importu ma odrębną ścieżkę.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_024</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_025</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ckan_finish" name="Koniec importu">
+      <bpmn:incoming>ckan_flow_025</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="ckan_dispatch" name="Przygotowanie wymagane po zapisie?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task. Po zatwierdzeniu transakcji: zmiana linku/dostępności/wymuszenia typu kieruje do zadania zasobu. Przywrócenie bez zmiany linku kieruje do kontroli pliku głównego. Nowy zapisany plik główny opublikowanego zasobu ma własny sygnał. Ponowna walidacja z panelu wybiera zadanie na podstawie URL i obecności pliku. Zmiana znaków specjalnych w imporcie może osobno zlecić tabelę.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_026</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_027</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_028</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ckan_noprep" name="Bez zlecenia">
+      <bpmn:incoming>ckan_flow_027</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="ckan_url" name="Obsłuż link CKAN bez zapisu kopii (entrypoint_res)">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; process_resource_from_url.py: process_resource_from_url_task. CKAN pomija zapis lokalny. Walidator importu może osobno rozpoznać format po odpowiedzi z URL.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_028</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_029</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_041</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_score" name="Oblicz i zapisz stopień otwartości">
+      <bpmn:documentation>mcod/resources/models.py: Resource.get_openness_score; mcod/resources/tasks/common.py: update_resource_openness_score. Wynik linku lub najwyższy wynik z plików. Brak formatu daje 0.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_029</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_030</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_verified" name="Zapisz datę weryfikacji, jeśli żądano">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_030</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_031</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ckan_success" name="Walidacja udana i nadal opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_031</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_032</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_033</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ckan_norefresh" name="Bez końcowego odświeżenia">
+      <bpmn:incoming>ckan_flow_033</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="ckan_refresh" name="Zleć końcowe odświeżenie ES i RDF">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_032</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_034</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_039</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_040</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ckan_ready" name="Koniec przygotowania">
+      <bpmn:incoming>ckan_flow_034</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:parallelGateway id="ckan_signalfork" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_035</bpmn:incoming>
+      <bpmn:outgoing>ckan_flow_036</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_037</bpmn:outgoing>
+      <bpmn:outgoing>ckan_flow_038</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="ckan_es" name="Zaktualizuj indeks katalogu w Elasticsearch">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_036</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_rdf" name="Utwórz lub odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_037</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_notice" name="Obsłuż powiadomienia obserwujących">
+      <bpmn:documentation>mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_038</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_refresh_es" name="Odśwież indeks katalogu">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_039</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_refresh_rdf" name="Odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_040</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ckan_nozip" name="Standardowy CKAN: bez ZIP, bo brak kopii pliku">
+      <bpmn:documentation>Dotyczy zapisu zasobu CKAN. Wycofanie/usunięcie zasobu może zlecić odświeżenie paczki zbioru jako osobne zdarzenie. mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji.</bpmn:documentation>
+      <bpmn:incoming>ckan_flow_041</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="ckan_flow_000" sourceRef="ckan_valid" targetRef="ckan_items" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_001" sourceRef="ckan_start" targetRef="ckan_config" />
+    <bpmn:sequenceFlow id="ckan_flow_002" sourceRef="ckan_config" targetRef="ckan_active" />
+    <bpmn:sequenceFlow id="ckan_flow_003" sourceRef="ckan_timer" targetRef="ckan_due" />
+    <bpmn:sequenceFlow id="ckan_flow_004" sourceRef="ckan_due" targetRef="ckan_needed" />
+    <bpmn:sequenceFlow id="ckan_flow_005" sourceRef="ckan_active" targetRef="ckan_noactivation" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_006" sourceRef="ckan_active" targetRef="ckan_checkactive" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_007" sourceRef="ckan_needed" targetRef="ckan_noimport" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_008" sourceRef="ckan_needed" targetRef="ckan_checkactive" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_009" sourceRef="ckan_checkactive" targetRef="ckan_inactive" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_010" sourceRef="ckan_checkactive" targetRef="ckan_fetch" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_011" sourceRef="ckan_fetch" targetRef="ckan_verify" />
+    <bpmn:sequenceFlow id="ckan_flow_012" sourceRef="ckan_verify" targetRef="ckan_valid" />
+    <bpmn:sequenceFlow id="ckan_flow_013" sourceRef="ckan_valid" targetRef="ckan_bad" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_014" sourceRef="ckan_bad" targetRef="ckan_badend" />
+    <bpmn:sequenceFlow id="ckan_flow_015" sourceRef="ckan_items" targetRef="ckan_dataset" />
+    <bpmn:sequenceFlow id="ckan_flow_016" sourceRef="ckan_dataset" targetRef="ckan_intent" />
+    <bpmn:sequenceFlow id="ckan_flow_017" sourceRef="ckan_intent" targetRef="ckan_draft" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_018" sourceRef="ckan_draft" targetRef="ckan_waspublic" />
+    <bpmn:sequenceFlow id="ckan_flow_019" sourceRef="ckan_waspublic" targetRef="ckan_withdraw" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_020" sourceRef="ckan_waspublic" targetRef="ckan_draftend" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_021" sourceRef="ckan_withdraw" targetRef="ckan_draftend" />
+    <bpmn:sequenceFlow id="ckan_flow_022" sourceRef="ckan_intent" targetRef="ckan_save" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_023" sourceRef="ckan_save" targetRef="ckan_sync" />
+    <bpmn:sequenceFlow id="ckan_flow_024" sourceRef="ckan_sync" targetRef="ckan_summary" />
+    <bpmn:sequenceFlow id="ckan_flow_025" sourceRef="ckan_summary" targetRef="ckan_finish" />
+    <bpmn:sequenceFlow id="ckan_flow_026" sourceRef="ckan_save" targetRef="ckan_dispatch" />
+    <bpmn:sequenceFlow id="ckan_flow_027" sourceRef="ckan_dispatch" targetRef="ckan_noprep" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_028" sourceRef="ckan_dispatch" targetRef="ckan_url" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_029" sourceRef="ckan_url" targetRef="ckan_score" name="Bez kopii i ZIP" />
+    <bpmn:sequenceFlow id="ckan_flow_030" sourceRef="ckan_score" targetRef="ckan_verified" />
+    <bpmn:sequenceFlow id="ckan_flow_031" sourceRef="ckan_verified" targetRef="ckan_success" />
+    <bpmn:sequenceFlow id="ckan_flow_032" sourceRef="ckan_success" targetRef="ckan_refresh" name="TAK" />
+    <bpmn:sequenceFlow id="ckan_flow_033" sourceRef="ckan_success" targetRef="ckan_norefresh" name="NIE" />
+    <bpmn:sequenceFlow id="ckan_flow_034" sourceRef="ckan_refresh" targetRef="ckan_ready" />
+    <bpmn:sequenceFlow id="ckan_flow_035" sourceRef="ckan_save" targetRef="ckan_signalfork" name="Zdarzenie zapisu" />
+    <bpmn:sequenceFlow id="ckan_flow_036" sourceRef="ckan_signalfork" targetRef="ckan_es" />
+    <bpmn:sequenceFlow id="ckan_flow_037" sourceRef="ckan_signalfork" targetRef="ckan_rdf" />
+    <bpmn:sequenceFlow id="ckan_flow_038" sourceRef="ckan_signalfork" targetRef="ckan_notice" />
+    <bpmn:sequenceFlow id="ckan_flow_039" sourceRef="ckan_refresh" targetRef="ckan_refresh_es" />
+    <bpmn:sequenceFlow id="ckan_flow_040" sourceRef="ckan_refresh" targetRef="ckan_refresh_rdf" />
+    <bpmn:sequenceFlow id="ckan_flow_041" sourceRef="ckan_url" targetRef="ckan_nozip" />
+  </bpmn:process>
+  <bpmn:process id="xml_Process" name="Import danych z XML" isExecutable="false">
+    <bpmn:laneSet id="xml_Lanes">
+      <bpmn:lane id="xml_Lane0" name="Administrator">
+        <bpmn:flowNodeRef>xml_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_config</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_active</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_noactivation</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="xml_Lane1" name="Automatyzacja — Celery">
+        <bpmn:flowNodeRef>xml_timer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_due</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_needed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_noimport</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="xml_Lane2" name="Harvester — pobranie i walidacja">
+        <bpmn:flowNodeRef>xml_checkactive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_inactive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_fetch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_bad</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_badend</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="xml_Lane3" name="Katalog danych">
+        <bpmn:flowNodeRef>xml_dataset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_intent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_draftend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_waspublic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_sync</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_summary</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_finish</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="xml_Lane4" name="Przygotowanie zasobu — Celery">
+        <bpmn:flowNodeRef>xml_dispatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_noprep</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_url</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_upload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_inspect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_verified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_norefresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_refresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_table</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_refresh_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_refresh_rdf</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="xml_Lane5" name="Publikacja i zadania w tle">
+        <bpmn:flowNodeRef>xml_zipqueue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_signalfork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_rdf</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_notice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_derive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_derived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_rescore</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_zip</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>xml_noderived</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="xml_start" name="Konfiguracja źródła">
+      <bpmn:outgoing>xml_flow_000</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="xml_config" name="Skonfiguruj i zapisz źródło XML">
+      <bpmn:incoming>xml_flow_000</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_001</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="xml_active" name="Nowe aktywne / aktywowane?" gatewayDirection="Diverging">
+      <bpmn:incoming>xml_flow_001</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_004</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_005</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="xml_noactivation" name="Zapis bez importu">
+      <bpmn:incoming>xml_flow_004</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="xml_timer" name="Termin przeglądu">
+      <bpmn:outgoing>xml_flow_002</bpmn:outgoing>
+      <bpmn:timerEventDefinition />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="xml_due" name="Sprawdź aktywność i termin importu">
+      <bpmn:incoming>xml_flow_002</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_003</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="xml_needed" name="Import należny?" gatewayDirection="Diverging">
+      <bpmn:incoming>xml_flow_003</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_006</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_007</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="xml_noimport" name="Koniec cyklu">
+      <bpmn:incoming>xml_flow_006</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="xml_checkactive" name="Źródło nadal aktywne?" gatewayDirection="Diverging">
+      <bpmn:incoming>xml_flow_005</bpmn:incoming>
+      <bpmn:incoming>xml_flow_007</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_008</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_009</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="xml_inactive" name="Pomiń nieaktywne źródło">
+      <bpmn:incoming>xml_flow_008</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="xml_fetch" name="Pobierz XML; sprawdź HTTP, MD5 i XSD">
+      <bpmn:documentation>mcod/harvester/models.py: import źródła; mcod/harvester/serializers.py</bpmn:documentation>
+      <bpmn:incoming>xml_flow_009</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_010</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_verify" name="Zweryfikuj cały wykaz i opisy zasobów">
+      <bpmn:incoming>xml_flow_010</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_011</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="xml_valid" name="Wykaz poprawny?" gatewayDirection="Diverging">
+      <bpmn:incoming>xml_flow_011</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_012</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_014</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="xml_bad" name="Zapisz błąd importu; zachowaj katalog">
+      <bpmn:incoming>xml_flow_012</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_013</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="xml_badend" name="Import przerwany">
+      <bpmn:incoming>xml_flow_013</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="xml_dataset" name="Zapisz status zbioru; domyślnie Opublikowany">
+      <bpmn:documentation>mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_014</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_015</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="xml_intent" name="Zasób ma być publikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema. Zbiór w Szkicu wymusza Szkic zasobu. XML może przekazać @status zasobu. CKAN nie mapuje statusu zasobu; stosuje się stan modelu.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_015</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_016</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_021</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="xml_draft" name="Zapisz zasób jako Szkic">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. Przy przejściu z opublikowanego na szkic uruchamia się obsługa usunięcia z publikacji.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_016</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_017</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="xml_draftend" name="Zapis roboczy">
+      <bpmn:incoming>xml_flow_019</bpmn:incoming>
+      <bpmn:incoming>xml_flow_020</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="xml_waspublic" name="Poprzednio opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_017</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_018</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_019</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="xml_withdraw" name="Zleć usunięcie z ES i RDF, ZIP i powiadomienia">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji. mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_018</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_020</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_save" name="Zapisz zasób jako Opublikowany">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/harvester/models.py: _update_or_create_dataset, _update_or_create_resource, _create_or_update_if_changed_resource. mcod/harvester/serializers.py: ResourceSchema, XMLResourceSchema, XMLDatasetSchema.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_021</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_022</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_025</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_039</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_sync" name="Wycofaj nieobecne pozycje z importu">
+      <bpmn:documentation>Odrębne od oceny przyjętej wersji. Wycofanie może uruchomić aktualizację katalogu i ZIP także dla importu CKAN.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_022</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_023</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_summary" name="Zapisz wynik i liczniki importu">
+      <bpmn:documentation>mcod/harvester/models.py: DataSourceImport.save. Wynik OK lub, przy odrzuconych rekordach i opisie błędów, OK_PARTIAL; awaria importu ma odrębną ścieżkę.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_023</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_024</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="xml_finish" name="Koniec importu">
+      <bpmn:incoming>xml_flow_024</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="xml_dispatch" name="Przygotowanie wymagane po zapisie?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task. Po zatwierdzeniu transakcji: zmiana linku/dostępności/wymuszenia typu kieruje do zadania zasobu. Przywrócenie bez zmiany linku kieruje do kontroli pliku głównego. Nowy zapisany plik główny opublikowanego zasobu ma własny sygnał. Ponowna walidacja z panelu wybiera zadanie na podstawie URL i obecności pliku. Zmiana znaków specjalnych w imporcie może osobno zlecić tabelę.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_025</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_026</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_027</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_028</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="xml_noprep" name="Bez zlecenia">
+      <bpmn:incoming>xml_flow_026</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="xml_url" name="Rozpoznaj URL i ewentualnie pobierz plik (entrypoint_res)">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; process_resource_from_url.py: process_resource_from_url_task. Plik zostaje zapisany jako główny; dla WWW/API kontrola właściwa plikom jest pomijana, gdy typ na nią nie wskazuje.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_027</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_029</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_upload" name="Przygotuj plik przy przywróceniu (entrypoint_res_file)">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task; mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_028</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_031</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_inspect" name="Sprawdź wymagany plik i dane; indeksuj wiersze, jeśli możliwe">
+      <bpmn:documentation>Gdy właściwy typ i walidacja URL pozwalają, kontrola pliku i warunkowa walidacja oraz indeks wierszy. Błędy etapów blokują końcowe odświeżenie, ale zadanie podejmuje próbę obliczenia oceny. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task; mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_029</bpmn:incoming>
+      <bpmn:incoming>xml_flow_031</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_030</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_037</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_038</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_score" name="Oblicz i zapisz stopień otwartości">
+      <bpmn:documentation>mcod/resources/models.py: Resource.get_openness_score; mcod/resources/tasks/common.py: update_resource_openness_score. Wynik linku lub najwyższy wynik z plików. Brak formatu daje 0.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_030</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_032</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_verified" name="Zapisz datę weryfikacji, jeśli żądano">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>xml_flow_032</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_033</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="xml_success" name="Walidacja udana i nadal opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_033</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_034</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_035</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="xml_norefresh" name="Bez końcowego odświeżenia">
+      <bpmn:incoming>xml_flow_035</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="xml_refresh" name="Zleć końcowe odświeżenie ES i RDF">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>xml_flow_034</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_036</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_043</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_044</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="xml_ready" name="Koniec przygotowania">
+      <bpmn:incoming>xml_flow_036</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="xml_table" name="Po indeksacji wierszy zleć pliki pochodne">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_037</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_045</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_zipqueue" name="Po kontroli pliku zleć ZIP, jeśli żądano">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_038</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_050</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="xml_signalfork" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_039</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_040</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_041</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_042</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="xml_es" name="Zaktualizuj indeks katalogu w Elasticsearch">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_040</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_rdf" name="Utwórz lub odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_041</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_notice" name="Obsłuż powiadomienia obserwujących">
+      <bpmn:documentation>mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_042</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_refresh_es" name="Odśwież indeks katalogu">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_043</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_refresh_rdf" name="Odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_044</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_derive" name="W tle spróbuj przygotować CSV lub JSON-LD">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_045</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_046</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_049</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="xml_derived" name="Powstał plik pochodny?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_046</bpmn:incoming>
+      <bpmn:outgoing>xml_flow_047</bpmn:outgoing>
+      <bpmn:outgoing>xml_flow_048</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="xml_rescore" name="Przelicz ocenę; zleć ES i RDF dla opublikowanego">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld. mcod/resources/models.py: Resource.get_openness_score; mcod/resources/tasks/common.py: update_resource_openness_score. Wynik linku lub najwyższy wynik z plików. Brak formatu daje 0. mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_047</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="xml_zip" name="Zbuduj lub odśwież ZIP plików zbioru">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji. Przy konwersji zlecenie ZIP występuje także wtedy, gdy plik pochodny nie powstał.</bpmn:documentation>
+      <bpmn:incoming>xml_flow_049</bpmn:incoming>
+      <bpmn:incoming>xml_flow_050</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="xml_noderived" name="Koniec konwersji">
+      <bpmn:incoming>xml_flow_048</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="xml_flow_000" sourceRef="xml_start" targetRef="xml_config" />
+    <bpmn:sequenceFlow id="xml_flow_001" sourceRef="xml_config" targetRef="xml_active" />
+    <bpmn:sequenceFlow id="xml_flow_002" sourceRef="xml_timer" targetRef="xml_due" />
+    <bpmn:sequenceFlow id="xml_flow_003" sourceRef="xml_due" targetRef="xml_needed" />
+    <bpmn:sequenceFlow id="xml_flow_004" sourceRef="xml_active" targetRef="xml_noactivation" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_005" sourceRef="xml_active" targetRef="xml_checkactive" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_006" sourceRef="xml_needed" targetRef="xml_noimport" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_007" sourceRef="xml_needed" targetRef="xml_checkactive" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_008" sourceRef="xml_checkactive" targetRef="xml_inactive" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_009" sourceRef="xml_checkactive" targetRef="xml_fetch" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_010" sourceRef="xml_fetch" targetRef="xml_verify" />
+    <bpmn:sequenceFlow id="xml_flow_011" sourceRef="xml_verify" targetRef="xml_valid" />
+    <bpmn:sequenceFlow id="xml_flow_012" sourceRef="xml_valid" targetRef="xml_bad" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_013" sourceRef="xml_bad" targetRef="xml_badend" />
+    <bpmn:sequenceFlow id="xml_flow_014" sourceRef="xml_valid" targetRef="xml_dataset" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_015" sourceRef="xml_dataset" targetRef="xml_intent" />
+    <bpmn:sequenceFlow id="xml_flow_016" sourceRef="xml_intent" targetRef="xml_draft" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_017" sourceRef="xml_draft" targetRef="xml_waspublic" />
+    <bpmn:sequenceFlow id="xml_flow_018" sourceRef="xml_waspublic" targetRef="xml_withdraw" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_019" sourceRef="xml_waspublic" targetRef="xml_draftend" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_020" sourceRef="xml_withdraw" targetRef="xml_draftend" />
+    <bpmn:sequenceFlow id="xml_flow_021" sourceRef="xml_intent" targetRef="xml_save" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_022" sourceRef="xml_save" targetRef="xml_sync" />
+    <bpmn:sequenceFlow id="xml_flow_023" sourceRef="xml_sync" targetRef="xml_summary" />
+    <bpmn:sequenceFlow id="xml_flow_024" sourceRef="xml_summary" targetRef="xml_finish" />
+    <bpmn:sequenceFlow id="xml_flow_025" sourceRef="xml_save" targetRef="xml_dispatch" />
+    <bpmn:sequenceFlow id="xml_flow_026" sourceRef="xml_dispatch" targetRef="xml_noprep" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_027" sourceRef="xml_dispatch" targetRef="xml_url" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_028" sourceRef="xml_dispatch" targetRef="xml_upload" name="Przywrócenie pliku" />
+    <bpmn:sequenceFlow id="xml_flow_029" sourceRef="xml_url" targetRef="xml_inspect" />
+    <bpmn:sequenceFlow id="xml_flow_030" sourceRef="xml_inspect" targetRef="xml_score" />
+    <bpmn:sequenceFlow id="xml_flow_031" sourceRef="xml_upload" targetRef="xml_inspect" />
+    <bpmn:sequenceFlow id="xml_flow_032" sourceRef="xml_score" targetRef="xml_verified" />
+    <bpmn:sequenceFlow id="xml_flow_033" sourceRef="xml_verified" targetRef="xml_success" />
+    <bpmn:sequenceFlow id="xml_flow_034" sourceRef="xml_success" targetRef="xml_refresh" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_035" sourceRef="xml_success" targetRef="xml_norefresh" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_036" sourceRef="xml_refresh" targetRef="xml_ready" />
+    <bpmn:sequenceFlow id="xml_flow_037" sourceRef="xml_inspect" targetRef="xml_table" name="Są zaindeksowane wiersze" />
+    <bpmn:sequenceFlow id="xml_flow_038" sourceRef="xml_inspect" targetRef="xml_zipqueue" name="Właściwa ścieżka pliku" />
+    <bpmn:sequenceFlow id="xml_flow_039" sourceRef="xml_save" targetRef="xml_signalfork" name="Zdarzenie zapisu" />
+    <bpmn:sequenceFlow id="xml_flow_040" sourceRef="xml_signalfork" targetRef="xml_es" />
+    <bpmn:sequenceFlow id="xml_flow_041" sourceRef="xml_signalfork" targetRef="xml_rdf" />
+    <bpmn:sequenceFlow id="xml_flow_042" sourceRef="xml_signalfork" targetRef="xml_notice" />
+    <bpmn:sequenceFlow id="xml_flow_043" sourceRef="xml_refresh" targetRef="xml_refresh_es" />
+    <bpmn:sequenceFlow id="xml_flow_044" sourceRef="xml_refresh" targetRef="xml_refresh_rdf" />
+    <bpmn:sequenceFlow id="xml_flow_045" sourceRef="xml_table" targetRef="xml_derive" />
+    <bpmn:sequenceFlow id="xml_flow_046" sourceRef="xml_derive" targetRef="xml_derived" />
+    <bpmn:sequenceFlow id="xml_flow_047" sourceRef="xml_derived" targetRef="xml_rescore" name="TAK" />
+    <bpmn:sequenceFlow id="xml_flow_048" sourceRef="xml_derived" targetRef="xml_noderived" name="NIE" />
+    <bpmn:sequenceFlow id="xml_flow_049" sourceRef="xml_derive" targetRef="xml_zip" name="Niezależnie od wyniku konwersji" />
+    <bpmn:sequenceFlow id="xml_flow_050" sourceRef="xml_zipqueue" targetRef="xml_zip" />
+  </bpmn:process>
+  <bpmn:process id="manual_Process" name="Ręczna konfiguracja zasobu — Panel Admina" isExecutable="false">
+    <bpmn:laneSet id="manual_Lanes">
+      <bpmn:lane id="manual_Lane0" name="Panel Admina — edytor">
+        <bpmn:flowNodeRef>manual_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_form</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_fix</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="manual_Lane1" name="Zapis zasobu — katalog">
+        <bpmn:flowNodeRef>manual_intent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_draftend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_waspublic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_finish</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="manual_Lane2" name="Przygotowanie zasobu — Celery">
+        <bpmn:flowNodeRef>manual_dispatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_noprep</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_url</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_upload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_inspect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_verified</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_norefresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_refresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_table</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_refresh_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_refresh_rdf</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="manual_Lane3" name="Publikacja i zadania w tle">
+        <bpmn:flowNodeRef>manual_zipqueue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_signalfork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_es</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_rdf</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_notice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_derive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_derived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_rescore</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_zip</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual_noderived</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="manual_start" name="Dodawanie zasobu">
+      <bpmn:outgoing>manual_flow_002</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="manual_form" name="Wskaż plik z dysku lub URL; uzupełnij opis i status">
+      <bpmn:incoming>manual_flow_001</bpmn:incoming>
+      <bpmn:incoming>manual_flow_002</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_003</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="manual_valid" name="Formularz poprawny?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/admin.py: ResourceAdmin.save_model; mcod/resources/models.py: Resource.revalidate, process_created_file.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_003</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_000</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_004</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="manual_fix" name="Popraw dane formularza">
+      <bpmn:incoming>manual_flow_000</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_001</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="manual_intent" name="Zasób ma być publikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/admin.py: ResourceAdmin.save_model; mcod/resources/models.py: Resource.revalidate, process_created_file. Status wybiera edytor.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_004</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_005</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_010</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="manual_draft" name="Zapisz zasób jako Szkic">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. Przy przejściu z opublikowanego na szkic uruchamia się obsługa usunięcia z publikacji.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_005</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_006</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="manual_draftend" name="Zapis roboczy">
+      <bpmn:incoming>manual_flow_008</bpmn:incoming>
+      <bpmn:incoming>manual_flow_009</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="manual_waspublic" name="Poprzednio opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_006</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_007</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_008</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="manual_withdraw" name="Zleć usunięcie z ES i RDF, ZIP i powiadomienia">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji. mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_007</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_009</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_save" name="Zapisz zasób jako Opublikowany">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/admin.py: ResourceAdmin.save_model; mcod/resources/models.py: Resource.revalidate, process_created_file.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_010</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_011</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_012</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_026</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="manual_finish" name="Zapis zakończony">
+      <bpmn:incoming>manual_flow_011</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="manual_dispatch" name="Przygotowanie wymagane po zapisie?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task. Po zatwierdzeniu transakcji: zmiana linku/dostępności/wymuszenia typu kieruje do zadania zasobu. Przywrócenie bez zmiany linku kieruje do kontroli pliku głównego. Nowy zapisany plik główny opublikowanego zasobu ma własny sygnał. Ponowna walidacja z panelu wybiera zadanie na podstawie URL i obecności pliku. Zmiana znaków specjalnych w imporcie może osobno zlecić tabelę.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_012</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_013</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_014</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_015</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="manual_noprep" name="Bez zlecenia">
+      <bpmn:incoming>manual_flow_013</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="manual_url" name="Rozpoznaj URL i ewentualnie pobierz plik (entrypoint_res)">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; process_resource_from_url.py: process_resource_from_url_task. Plik zostaje zapisany jako główny; dla WWW/API kontrola właściwa plikom jest pomijana, gdy typ na nią nie wskazuje.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_014</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_016</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_upload" name="Przygotuj zapisany plik (entrypoint_res_file)">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task; kontrola zapisanego pliku bez ponownego pobrania URL.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_015</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_018</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_inspect" name="Sprawdź wymagany plik i dane; indeksuj wiersze, jeśli możliwe">
+      <bpmn:documentation>Gdy właściwy typ i walidacja URL pozwalają, kontrola pliku i warunkowa walidacja oraz indeks wierszy. Błędy etapów blokują końcowe odświeżenie, ale zadanie podejmuje próbę obliczenia oceny. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task; mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_016</bpmn:incoming>
+      <bpmn:incoming>manual_flow_018</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_017</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_024</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_025</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_score" name="Oblicz i zapisz stopień otwartości">
+      <bpmn:documentation>mcod/resources/models.py: Resource.get_openness_score; mcod/resources/tasks/common.py: update_resource_openness_score. Wynik linku lub najwyższy wynik z plików. Brak formatu daje 0.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_017</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_019</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_verified" name="Zapisz datę weryfikacji, jeśli żądano">
+      <bpmn:documentation>mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>manual_flow_019</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_020</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="manual_success" name="Walidacja udana i nadal opublikowany?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_020</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_021</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_022</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="manual_norefresh" name="Bez końcowego odświeżenia">
+      <bpmn:incoming>manual_flow_022</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="manual_refresh" name="Zleć końcowe odświeżenie ES i RDF">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego. mcod/resources/tasks/entrypoint_res.py: entrypoint_process_resource_validation_task; mcod/resources/tasks/entrypoint_res_file.py: entrypoint_process_resource_file_validation_task</bpmn:documentation>
+      <bpmn:incoming>manual_flow_021</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_023</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_030</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_031</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="manual_ready" name="Koniec przygotowania">
+      <bpmn:incoming>manual_flow_023</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="manual_table" name="Po indeksacji wierszy zleć pliki pochodne">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_024</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_032</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_zipqueue" name="Po kontroli pliku zleć ZIP, jeśli żądano">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_025</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_037</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="manual_signalfork" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, process_resource, process_created_file. mcod/core/db/models.py: state_published, state_restored, state_updated, state_removed.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_026</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_027</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_028</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_029</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="manual_es" name="Zaktualizuj indeks katalogu w Elasticsearch">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_027</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_rdf" name="Utwórz lub odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_028</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_notice" name="Obsłuż powiadomienia obserwujących">
+      <bpmn:documentation>mcod/resources/models.py: update_dataset_watcher, notify_published, notify_updated, notify_restored, notify_removed; mcod/core/db/models.py: update_watcher; mcod/watchers/tasks.py: update_model_watcher_task. Odbiorcy wynikają z obserwacji i subskrypcji.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_029</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_refresh_es" name="Odśwież indeks katalogu">
+      <bpmn:documentation>mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_030</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_refresh_rdf" name="Odśwież metadane RDF">
+      <bpmn:documentation>mcod/core/api/rdf/signals.py: create_graph_with_related_update, update_graph, delete_graph_with_related_update.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_031</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_derive" name="W tle spróbuj przygotować CSV lub JSON-LD">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_032</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_033</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_036</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="manual_derived" name="Powstał plik pochodny?" gatewayDirection="Diverging">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_033</bpmn:incoming>
+      <bpmn:outgoing>manual_flow_034</bpmn:outgoing>
+      <bpmn:outgoing>manual_flow_035</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="manual_rescore" name="Przelicz ocenę; zleć ES i RDF dla opublikowanego">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file_data.py: process_resource_file_data_task, increase_openness_score_task; mcod/resources/models.py: Resource.increase_openness_score, convert_csv_to_jsonld. mcod/resources/models.py: Resource.get_openness_score; mcod/resources/tasks/common.py: update_resource_openness_score. Wynik linku lub najwyższy wynik z plików. Brak formatu daje 0. mcod/resources/models.py: Resource.SIGNALS_MAP, update_es_and_rdf_db, needs_es_and_rdf_db_update; końcowe odświeżenie wymaga statusu published i zasobu nieusuniętego.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_034</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="manual_zip" name="Zbuduj lub odśwież ZIP plików zbioru">
+      <bpmn:documentation>mcod/resources/tasks/process_resource_file.py: process_resource_res_file_task; mcod/datasets/models.py: archive_files; mcod/datasets/tasks.py: archive_resources_files. Zadanie opóźnione, wymaga miejsca i plików kwalifikujących się do archiwizacji. Przy konwersji zlecenie ZIP występuje także wtedy, gdy plik pochodny nie powstał.</bpmn:documentation>
+      <bpmn:incoming>manual_flow_036</bpmn:incoming>
+      <bpmn:incoming>manual_flow_037</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="manual_noderived" name="Koniec konwersji">
+      <bpmn:incoming>manual_flow_035</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="manual_flow_000" sourceRef="manual_valid" targetRef="manual_fix" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_001" sourceRef="manual_fix" targetRef="manual_form" />
+    <bpmn:sequenceFlow id="manual_flow_002" sourceRef="manual_start" targetRef="manual_form" />
+    <bpmn:sequenceFlow id="manual_flow_003" sourceRef="manual_form" targetRef="manual_valid" />
+    <bpmn:sequenceFlow id="manual_flow_004" sourceRef="manual_valid" targetRef="manual_intent" name="TAK" />
+    <bpmn:sequenceFlow id="manual_flow_005" sourceRef="manual_intent" targetRef="manual_draft" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_006" sourceRef="manual_draft" targetRef="manual_waspublic" />
+    <bpmn:sequenceFlow id="manual_flow_007" sourceRef="manual_waspublic" targetRef="manual_withdraw" name="TAK" />
+    <bpmn:sequenceFlow id="manual_flow_008" sourceRef="manual_waspublic" targetRef="manual_draftend" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_009" sourceRef="manual_withdraw" targetRef="manual_draftend" />
+    <bpmn:sequenceFlow id="manual_flow_010" sourceRef="manual_intent" targetRef="manual_save" name="TAK" />
+    <bpmn:sequenceFlow id="manual_flow_011" sourceRef="manual_save" targetRef="manual_finish" />
+    <bpmn:sequenceFlow id="manual_flow_012" sourceRef="manual_save" targetRef="manual_dispatch" />
+    <bpmn:sequenceFlow id="manual_flow_013" sourceRef="manual_dispatch" targetRef="manual_noprep" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_014" sourceRef="manual_dispatch" targetRef="manual_url" name="URL" />
+    <bpmn:sequenceFlow id="manual_flow_015" sourceRef="manual_dispatch" targetRef="manual_upload" name="Plik główny" />
+    <bpmn:sequenceFlow id="manual_flow_016" sourceRef="manual_url" targetRef="manual_inspect" />
+    <bpmn:sequenceFlow id="manual_flow_017" sourceRef="manual_inspect" targetRef="manual_score" />
+    <bpmn:sequenceFlow id="manual_flow_018" sourceRef="manual_upload" targetRef="manual_inspect" />
+    <bpmn:sequenceFlow id="manual_flow_019" sourceRef="manual_score" targetRef="manual_verified" />
+    <bpmn:sequenceFlow id="manual_flow_020" sourceRef="manual_verified" targetRef="manual_success" />
+    <bpmn:sequenceFlow id="manual_flow_021" sourceRef="manual_success" targetRef="manual_refresh" name="TAK" />
+    <bpmn:sequenceFlow id="manual_flow_022" sourceRef="manual_success" targetRef="manual_norefresh" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_023" sourceRef="manual_refresh" targetRef="manual_ready" />
+    <bpmn:sequenceFlow id="manual_flow_024" sourceRef="manual_inspect" targetRef="manual_table" name="Są zaindeksowane wiersze" />
+    <bpmn:sequenceFlow id="manual_flow_025" sourceRef="manual_inspect" targetRef="manual_zipqueue" name="Właściwa ścieżka pliku" />
+    <bpmn:sequenceFlow id="manual_flow_026" sourceRef="manual_save" targetRef="manual_signalfork" name="Zdarzenie zapisu" />
+    <bpmn:sequenceFlow id="manual_flow_027" sourceRef="manual_signalfork" targetRef="manual_es" />
+    <bpmn:sequenceFlow id="manual_flow_028" sourceRef="manual_signalfork" targetRef="manual_rdf" />
+    <bpmn:sequenceFlow id="manual_flow_029" sourceRef="manual_signalfork" targetRef="manual_notice" />
+    <bpmn:sequenceFlow id="manual_flow_030" sourceRef="manual_refresh" targetRef="manual_refresh_es" />
+    <bpmn:sequenceFlow id="manual_flow_031" sourceRef="manual_refresh" targetRef="manual_refresh_rdf" />
+    <bpmn:sequenceFlow id="manual_flow_032" sourceRef="manual_table" targetRef="manual_derive" />
+    <bpmn:sequenceFlow id="manual_flow_033" sourceRef="manual_derive" targetRef="manual_derived" />
+    <bpmn:sequenceFlow id="manual_flow_034" sourceRef="manual_derived" targetRef="manual_rescore" name="TAK" />
+    <bpmn:sequenceFlow id="manual_flow_035" sourceRef="manual_derived" targetRef="manual_noderived" name="NIE" />
+    <bpmn:sequenceFlow id="manual_flow_036" sourceRef="manual_derive" targetRef="manual_zip" name="Niezależnie od wyniku konwersji" />
+    <bpmn:sequenceFlow id="manual_flow_037" sourceRef="manual_zipqueue" targetRef="manual_zip" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram" name="AS-IS — CKAN, XML, Panel Admina">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration">
+      <bpmndi:BPMNShape id="ckan_Pool_di" bpmnElement="ckan_Pool" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="24" y="36" width="5850" height="1350" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane0_di" bpmnElement="ckan_Lane0" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="36" width="5820" height="110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane1_di" bpmnElement="ckan_Lane1" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="146" width="5820" height="110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane2_di" bpmnElement="ckan_Lane2" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="256" width="5820" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane3_di" bpmnElement="ckan_Lane3" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="476" width="5820" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane4_di" bpmnElement="ckan_Lane4" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="676" width="5820" height="390" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_Lane5_di" bpmnElement="ckan_Lane5" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="1066" width="5820" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_start_di" bpmnElement="ckan_start" bioc:fill="#c6ea83" bioc:stroke="#223642">
+        <dc:Bounds x="163.0" y="67.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="84" y="104.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_config_di" bpmnElement="ckan_config" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="52.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_active_di" bpmnElement="ckan_active" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="606.0" y="60.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="111.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_noactivation_di" bpmnElement="ckan_noactivation" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="67.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="104.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_timer_di" bpmnElement="ckan_timer" bioc:fill="#c6ea83" bioc:stroke="#223642">
+        <dc:Bounds x="163.0" y="177.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="84" y="214.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_due_di" bpmnElement="ckan_due" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="162.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_needed_di" bpmnElement="ckan_needed" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="606.0" y="170.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="221.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_noimport_di" bpmnElement="ckan_noimport" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="177.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="214.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_checkactive_di" bpmnElement="ckan_checkactive" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="831.0" y="280.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="759" y="331.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_inactive_di" bpmnElement="ckan_inactive" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="375.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="412.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_fetch_di" bpmnElement="ckan_fetch" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="990.0" y="272.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_verify_di" bpmnElement="ckan_verify" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1215.0" y="272.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_valid_di" bpmnElement="ckan_valid" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1506.0" y="280.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1434" y="331.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_bad_di" bpmnElement="ckan_bad" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="360.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_badend_di" bpmnElement="ckan_badend" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1963.0" y="375.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="412.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_items_di" bpmnElement="ckan_items" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="272.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_dataset_di" bpmnElement="ckan_dataset" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="492.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_intent_di" bpmnElement="ckan_intent" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1956.0" y="500.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="551.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_draft_di" bpmnElement="ckan_draft" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="580.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_draftend_di" bpmnElement="ckan_draftend" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="595.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="632.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_waspublic_di" bpmnElement="ckan_waspublic" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2406.0" y="588.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2334" y="639.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_withdraw_di" bpmnElement="ckan_withdraw" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="580.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_save_di" bpmnElement="ckan_save" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="492.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_sync_di" bpmnElement="ckan_sync" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2340.0" y="492.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_summary_di" bpmnElement="ckan_summary" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="492.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_finish_di" bpmnElement="ckan_finish" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="507.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="544.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_dispatch_di" bpmnElement="ckan_dispatch" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2631.0" y="700.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2559" y="751.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_noprep_di" bpmnElement="ckan_noprep" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="971.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="1008.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_url_di" bpmnElement="ckan_url" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2790.0" y="692.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_score_di" bpmnElement="ckan_score" bioc:fill="#ffd18b" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="692.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_verified_di" bpmnElement="ckan_verified" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3465.0" y="692.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_success_di" bpmnElement="ckan_success" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="3756.0" y="700.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3684" y="751.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_norefresh_di" bpmnElement="ckan_norefresh" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="3988.0" y="883.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3909" y="920.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_refresh_di" bpmnElement="ckan_refresh" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3915.0" y="692.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_ready_di" bpmnElement="ckan_ready" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="4213.0" y="707.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4134" y="744.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_signalfork_di" bpmnElement="ckan_signalfork" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2406.0" y="1090.0" width="48" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_es_di" bpmnElement="ckan_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="1082.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_rdf_di" bpmnElement="ckan_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="1170.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_notice_di" bpmnElement="ckan_notice" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="1258.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_refresh_es_di" bpmnElement="ckan_refresh_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4140.0" y="780.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_refresh_rdf_di" bpmnElement="ckan_refresh_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4140.0" y="868.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ckan_nozip_di" bpmnElement="ckan_nozip" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3915.0" y="1170.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="ckan_flow_000_di" bpmnElement="ckan_flow_000">
+        <di:waypoint x="1554.0" y="304" />
+        <di:waypoint x="1665.0" y="304" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1537.5" y="286.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_001_di" bpmnElement="ckan_flow_001">
+        <di:waypoint x="197.0" y="84" />
+        <di:waypoint x="315.0" y="84" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_002_di" bpmnElement="ckan_flow_002">
+        <di:waypoint x="495.0" y="84" />
+        <di:waypoint x="606.0" y="84" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_003_di" bpmnElement="ckan_flow_003">
+        <di:waypoint x="197.0" y="194" />
+        <di:waypoint x="315.0" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_004_di" bpmnElement="ckan_flow_004">
+        <di:waypoint x="495.0" y="194" />
+        <di:waypoint x="606.0" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_005_di" bpmnElement="ckan_flow_005">
+        <di:waypoint x="654.0" y="84" />
+        <di:waypoint x="1063.0" y="84" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="786.5" y="66.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_006_di" bpmnElement="ckan_flow_006">
+        <di:waypoint x="654.0" y="84" />
+        <di:waypoint x="855" y="84" />
+        <di:waypoint x="855" y="280.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="682.5" y="66.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_007_di" bpmnElement="ckan_flow_007">
+        <di:waypoint x="654.0" y="194" />
+        <di:waypoint x="1063.0" y="194" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="786.5" y="176.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_008_di" bpmnElement="ckan_flow_008">
+        <di:waypoint x="630" y="218.0" />
+        <di:waypoint x="630" y="304" />
+        <di:waypoint x="831.0" y="304" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="658.5" y="286.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_009_di" bpmnElement="ckan_flow_009">
+        <di:waypoint x="855" y="328.0" />
+        <di:waypoint x="855" y="392" />
+        <di:waypoint x="1063.0" y="392" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="887.0" y="374.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_010_di" bpmnElement="ckan_flow_010">
+        <di:waypoint x="879.0" y="304" />
+        <di:waypoint x="990.0" y="304" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="862.5" y="286.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_011_di" bpmnElement="ckan_flow_011">
+        <di:waypoint x="1170.0" y="304" />
+        <di:waypoint x="1215.0" y="304" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_012_di" bpmnElement="ckan_flow_012">
+        <di:waypoint x="1395.0" y="304" />
+        <di:waypoint x="1506.0" y="304" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_013_di" bpmnElement="ckan_flow_013">
+        <di:waypoint x="1530" y="328.0" />
+        <di:waypoint x="1530" y="392" />
+        <di:waypoint x="1665.0" y="392" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1525.5" y="374.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_014_di" bpmnElement="ckan_flow_014">
+        <di:waypoint x="1845.0" y="392" />
+        <di:waypoint x="1963.0" y="392" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_015_di" bpmnElement="ckan_flow_015">
+        <di:waypoint x="1665.0" y="304" />
+        <di:waypoint x="1653.0" y="304" />
+        <di:waypoint x="1653.0" y="524" />
+        <di:waypoint x="1665.0" y="524" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_016_di" bpmnElement="ckan_flow_016">
+        <di:waypoint x="1845.0" y="524" />
+        <di:waypoint x="1956.0" y="524" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_017_di" bpmnElement="ckan_flow_017">
+        <di:waypoint x="1980" y="548.0" />
+        <di:waypoint x="1980" y="612" />
+        <di:waypoint x="2115.0" y="612" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1975.5" y="594.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_018_di" bpmnElement="ckan_flow_018">
+        <di:waypoint x="2295.0" y="612" />
+        <di:waypoint x="2406.0" y="612" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_019_di" bpmnElement="ckan_flow_019">
+        <di:waypoint x="2454.0" y="612" />
+        <di:waypoint x="2565.0" y="612" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2437.5" y="594.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_020_di" bpmnElement="ckan_flow_020">
+        <di:waypoint x="2430" y="588.0" />
+        <di:waypoint x="2430" y="568.0" />
+        <di:waypoint x="2880" y="568.0" />
+        <di:waypoint x="2880" y="595.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2583.0" y="550.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_021_di" bpmnElement="ckan_flow_021">
+        <di:waypoint x="2745.0" y="612" />
+        <di:waypoint x="2863.0" y="612" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_022_di" bpmnElement="ckan_flow_022">
+        <di:waypoint x="2004.0" y="524" />
+        <di:waypoint x="2115.0" y="524" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1987.5" y="506.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_023_di" bpmnElement="ckan_flow_023">
+        <di:waypoint x="2295.0" y="524" />
+        <di:waypoint x="2340.0" y="524" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_024_di" bpmnElement="ckan_flow_024">
+        <di:waypoint x="2520.0" y="524" />
+        <di:waypoint x="2565.0" y="524" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_025_di" bpmnElement="ckan_flow_025">
+        <di:waypoint x="2745.0" y="524" />
+        <di:waypoint x="2863.0" y="524" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_026_di" bpmnElement="ckan_flow_026">
+        <di:waypoint x="2295.0" y="524" />
+        <di:waypoint x="2328.0" y="524" />
+        <di:waypoint x="2328.0" y="724" />
+        <di:waypoint x="2631.0" y="724" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_027_di" bpmnElement="ckan_flow_027">
+        <di:waypoint x="2655" y="748.0" />
+        <di:waypoint x="2655" y="988" />
+        <di:waypoint x="2863.0" y="988" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2687.0" y="970.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_028_di" bpmnElement="ckan_flow_028">
+        <di:waypoint x="2679.0" y="724" />
+        <di:waypoint x="2790.0" y="724" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2662.5" y="706.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_029_di" bpmnElement="ckan_flow_029">
+        <di:waypoint x="2970.0" y="724" />
+        <di:waypoint x="3240.0" y="724" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3033.0" y="706.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_030_di" bpmnElement="ckan_flow_030">
+        <di:waypoint x="3420.0" y="724" />
+        <di:waypoint x="3465.0" y="724" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_031_di" bpmnElement="ckan_flow_031">
+        <di:waypoint x="3645.0" y="724" />
+        <di:waypoint x="3756.0" y="724" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_032_di" bpmnElement="ckan_flow_032">
+        <di:waypoint x="3804.0" y="724" />
+        <di:waypoint x="3915.0" y="724" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3787.5" y="706.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_033_di" bpmnElement="ckan_flow_033">
+        <di:waypoint x="3780" y="748.0" />
+        <di:waypoint x="3780" y="900" />
+        <di:waypoint x="3988.0" y="900" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3812.0" y="882.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_034_di" bpmnElement="ckan_flow_034">
+        <di:waypoint x="4095.0" y="724" />
+        <di:waypoint x="4213.0" y="724" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_035_di" bpmnElement="ckan_flow_035">
+        <di:waypoint x="2295.0" y="524" />
+        <di:waypoint x="2328.0" y="524" />
+        <di:waypoint x="2328.0" y="1114" />
+        <di:waypoint x="2406.0" y="1114" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2295.0" y="1096.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_036_di" bpmnElement="ckan_flow_036">
+        <di:waypoint x="2454.0" y="1114" />
+        <di:waypoint x="2565.0" y="1114" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_037_di" bpmnElement="ckan_flow_037">
+        <di:waypoint x="2430" y="1138.0" />
+        <di:waypoint x="2430" y="1202" />
+        <di:waypoint x="2565.0" y="1202" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_038_di" bpmnElement="ckan_flow_038">
+        <di:waypoint x="2430" y="1138.0" />
+        <di:waypoint x="2430" y="1290" />
+        <di:waypoint x="2565.0" y="1290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_039_di" bpmnElement="ckan_flow_039">
+        <di:waypoint x="4095.0" y="724" />
+        <di:waypoint x="4109.0" y="724" />
+        <di:waypoint x="4109.0" y="812" />
+        <di:waypoint x="4140.0" y="812" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_040_di" bpmnElement="ckan_flow_040">
+        <di:waypoint x="4095.0" y="724" />
+        <di:waypoint x="4109.0" y="724" />
+        <di:waypoint x="4109.0" y="900" />
+        <di:waypoint x="4140.0" y="900" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ckan_flow_041_di" bpmnElement="ckan_flow_041">
+        <di:waypoint x="2970.0" y="724" />
+        <di:waypoint x="3228.0" y="724" />
+        <di:waypoint x="3228.0" y="1202" />
+        <di:waypoint x="3915.0" y="1202" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="xml_Pool_di" bpmnElement="xml_Pool" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="24" y="1434" width="5850" height="1350" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane0_di" bpmnElement="xml_Lane0" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="1434" width="5820" height="110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane1_di" bpmnElement="xml_Lane1" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="1544" width="5820" height="110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane2_di" bpmnElement="xml_Lane2" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="1654" width="5820" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane3_di" bpmnElement="xml_Lane3" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="1874" width="5820" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane4_di" bpmnElement="xml_Lane4" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="2074" width="5820" height="390" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_Lane5_di" bpmnElement="xml_Lane5" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="2464" width="5820" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_start_di" bpmnElement="xml_start" bioc:fill="#c6ea83" bioc:stroke="#223642">
+        <dc:Bounds x="163.0" y="1465.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="84" y="1502.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_config_di" bpmnElement="xml_config" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="1450.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_active_di" bpmnElement="xml_active" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="606.0" y="1458.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="1509.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_noactivation_di" bpmnElement="xml_noactivation" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="1465.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="1502.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_timer_di" bpmnElement="xml_timer" bioc:fill="#c6ea83" bioc:stroke="#223642">
+        <dc:Bounds x="163.0" y="1575.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="84" y="1612.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_due_di" bpmnElement="xml_due" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="1560.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_needed_di" bpmnElement="xml_needed" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="606.0" y="1568.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="1619.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_noimport_di" bpmnElement="xml_noimport" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="1575.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="1612.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_checkactive_di" bpmnElement="xml_checkactive" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="831.0" y="1678.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="759" y="1729.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_inactive_di" bpmnElement="xml_inactive" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1063.0" y="1773.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="1810.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_fetch_di" bpmnElement="xml_fetch" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="990.0" y="1670.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_verify_di" bpmnElement="xml_verify" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1215.0" y="1670.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_valid_di" bpmnElement="xml_valid" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1506.0" y="1678.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1434" y="1729.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_bad_di" bpmnElement="xml_bad" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="1758.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_badend_di" bpmnElement="xml_badend" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1963.0" y="1773.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="1810.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_dataset_di" bpmnElement="xml_dataset" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="1890.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_intent_di" bpmnElement="xml_intent" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1956.0" y="1898.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="1949.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_draft_di" bpmnElement="xml_draft" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="1978.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_draftend_di" bpmnElement="xml_draftend" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="1993.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="2030.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_waspublic_di" bpmnElement="xml_waspublic" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2406.0" y="1986.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2334" y="2037.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_withdraw_di" bpmnElement="xml_withdraw" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="1978.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_save_di" bpmnElement="xml_save" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="1890.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_sync_di" bpmnElement="xml_sync" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2340.0" y="1890.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_summary_di" bpmnElement="xml_summary" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="1890.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_finish_di" bpmnElement="xml_finish" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="1905.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="1942.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_dispatch_di" bpmnElement="xml_dispatch" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2631.0" y="2098.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2559" y="2149.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_noprep_di" bpmnElement="xml_noprep" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="2863.0" y="2369.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="2406.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_url_di" bpmnElement="xml_url" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2790.0" y="2090.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_upload_di" bpmnElement="xml_upload" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2790.0" y="2178.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_inspect_di" bpmnElement="xml_inspect" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3015.0" y="2090.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_score_di" bpmnElement="xml_score" bioc:fill="#ffd18b" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="2090.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_verified_di" bpmnElement="xml_verified" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3465.0" y="2090.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_success_di" bpmnElement="xml_success" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="3756.0" y="2098.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3684" y="2149.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_norefresh_di" bpmnElement="xml_norefresh" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="3988.0" y="2281.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3909" y="2318.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_refresh_di" bpmnElement="xml_refresh" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3915.0" y="2090.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_ready_di" bpmnElement="xml_ready" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="4213.0" y="2105.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4134" y="2142.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_table_di" bpmnElement="xml_table" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="2266.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_zipqueue_di" bpmnElement="xml_zipqueue" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3015.0" y="2656.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_signalfork_di" bpmnElement="xml_signalfork" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2406.0" y="2488.0" width="48" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_es_di" bpmnElement="xml_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="2480.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_rdf_di" bpmnElement="xml_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="2568.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_notice_di" bpmnElement="xml_notice" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="2656.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_refresh_es_di" bpmnElement="xml_refresh_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4140.0" y="2178.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_refresh_rdf_di" bpmnElement="xml_refresh_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4140.0" y="2266.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_derive_di" bpmnElement="xml_derive" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4140.0" y="2480.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_derived_di" bpmnElement="xml_derived" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="4431.0" y="2488.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4359" y="2539.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_rescore_di" bpmnElement="xml_rescore" bioc:fill="#ffd18b" bioc:stroke="#223642">
+        <dc:Bounds x="4590.0" y="2480.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_zip_di" bpmnElement="xml_zip" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="4590.0" y="2656.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="xml_noderived_di" bpmnElement="xml_noderived" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="4888.0" y="2495.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4809" y="2532.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="xml_flow_000_di" bpmnElement="xml_flow_000">
+        <di:waypoint x="197.0" y="1482" />
+        <di:waypoint x="315.0" y="1482" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_001_di" bpmnElement="xml_flow_001">
+        <di:waypoint x="495.0" y="1482" />
+        <di:waypoint x="606.0" y="1482" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_002_di" bpmnElement="xml_flow_002">
+        <di:waypoint x="197.0" y="1592" />
+        <di:waypoint x="315.0" y="1592" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_003_di" bpmnElement="xml_flow_003">
+        <di:waypoint x="495.0" y="1592" />
+        <di:waypoint x="606.0" y="1592" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_004_di" bpmnElement="xml_flow_004">
+        <di:waypoint x="654.0" y="1482" />
+        <di:waypoint x="1063.0" y="1482" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="786.5" y="1464.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_005_di" bpmnElement="xml_flow_005">
+        <di:waypoint x="654.0" y="1482" />
+        <di:waypoint x="855" y="1482" />
+        <di:waypoint x="855" y="1678.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="682.5" y="1464.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_006_di" bpmnElement="xml_flow_006">
+        <di:waypoint x="654.0" y="1592" />
+        <di:waypoint x="1063.0" y="1592" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="786.5" y="1574.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_007_di" bpmnElement="xml_flow_007">
+        <di:waypoint x="630" y="1616.0" />
+        <di:waypoint x="630" y="1702" />
+        <di:waypoint x="831.0" y="1702" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="658.5" y="1684.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_008_di" bpmnElement="xml_flow_008">
+        <di:waypoint x="855" y="1726.0" />
+        <di:waypoint x="855" y="1790" />
+        <di:waypoint x="1063.0" y="1790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="887.0" y="1772.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_009_di" bpmnElement="xml_flow_009">
+        <di:waypoint x="879.0" y="1702" />
+        <di:waypoint x="990.0" y="1702" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="862.5" y="1684.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_010_di" bpmnElement="xml_flow_010">
+        <di:waypoint x="1170.0" y="1702" />
+        <di:waypoint x="1215.0" y="1702" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_011_di" bpmnElement="xml_flow_011">
+        <di:waypoint x="1395.0" y="1702" />
+        <di:waypoint x="1506.0" y="1702" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_012_di" bpmnElement="xml_flow_012">
+        <di:waypoint x="1530" y="1726.0" />
+        <di:waypoint x="1530" y="1790" />
+        <di:waypoint x="1665.0" y="1790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1525.5" y="1772.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_013_di" bpmnElement="xml_flow_013">
+        <di:waypoint x="1845.0" y="1790" />
+        <di:waypoint x="1963.0" y="1790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_014_di" bpmnElement="xml_flow_014">
+        <di:waypoint x="1530" y="1726.0" />
+        <di:waypoint x="1530" y="1922" />
+        <di:waypoint x="1665.0" y="1922" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1525.5" y="1904.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_015_di" bpmnElement="xml_flow_015">
+        <di:waypoint x="1845.0" y="1922" />
+        <di:waypoint x="1956.0" y="1922" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_016_di" bpmnElement="xml_flow_016">
+        <di:waypoint x="1980" y="1946.0" />
+        <di:waypoint x="1980" y="2010" />
+        <di:waypoint x="2115.0" y="2010" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1975.5" y="1992.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_017_di" bpmnElement="xml_flow_017">
+        <di:waypoint x="2295.0" y="2010" />
+        <di:waypoint x="2406.0" y="2010" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_018_di" bpmnElement="xml_flow_018">
+        <di:waypoint x="2454.0" y="2010" />
+        <di:waypoint x="2565.0" y="2010" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2437.5" y="1992.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_019_di" bpmnElement="xml_flow_019">
+        <di:waypoint x="2430" y="1986.0" />
+        <di:waypoint x="2430" y="1966.0" />
+        <di:waypoint x="2880" y="1966.0" />
+        <di:waypoint x="2880" y="1993.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2583.0" y="1948.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_020_di" bpmnElement="xml_flow_020">
+        <di:waypoint x="2745.0" y="2010" />
+        <di:waypoint x="2863.0" y="2010" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_021_di" bpmnElement="xml_flow_021">
+        <di:waypoint x="2004.0" y="1922" />
+        <di:waypoint x="2115.0" y="1922" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1987.5" y="1904.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_022_di" bpmnElement="xml_flow_022">
+        <di:waypoint x="2295.0" y="1922" />
+        <di:waypoint x="2340.0" y="1922" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_023_di" bpmnElement="xml_flow_023">
+        <di:waypoint x="2520.0" y="1922" />
+        <di:waypoint x="2565.0" y="1922" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_024_di" bpmnElement="xml_flow_024">
+        <di:waypoint x="2745.0" y="1922" />
+        <di:waypoint x="2863.0" y="1922" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_025_di" bpmnElement="xml_flow_025">
+        <di:waypoint x="2295.0" y="1922" />
+        <di:waypoint x="2328.0" y="1922" />
+        <di:waypoint x="2328.0" y="2122" />
+        <di:waypoint x="2631.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_026_di" bpmnElement="xml_flow_026">
+        <di:waypoint x="2655" y="2146.0" />
+        <di:waypoint x="2655" y="2386" />
+        <di:waypoint x="2863.0" y="2386" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2687.0" y="2368.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_027_di" bpmnElement="xml_flow_027">
+        <di:waypoint x="2679.0" y="2122" />
+        <di:waypoint x="2790.0" y="2122" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2662.5" y="2104.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_028_di" bpmnElement="xml_flow_028">
+        <di:waypoint x="2655" y="2146.0" />
+        <di:waypoint x="2655" y="2210" />
+        <di:waypoint x="2790.0" y="2210" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2650.5" y="2192.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_029_di" bpmnElement="xml_flow_029">
+        <di:waypoint x="2970.0" y="2122" />
+        <di:waypoint x="3015.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_030_di" bpmnElement="xml_flow_030">
+        <di:waypoint x="3195.0" y="2122" />
+        <di:waypoint x="3240.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_031_di" bpmnElement="xml_flow_031">
+        <di:waypoint x="2970.0" y="2210" />
+        <di:waypoint x="3105" y="2210" />
+        <di:waypoint x="3105" y="2154.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_032_di" bpmnElement="xml_flow_032">
+        <di:waypoint x="3420.0" y="2122" />
+        <di:waypoint x="3465.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_033_di" bpmnElement="xml_flow_033">
+        <di:waypoint x="3645.0" y="2122" />
+        <di:waypoint x="3756.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_034_di" bpmnElement="xml_flow_034">
+        <di:waypoint x="3804.0" y="2122" />
+        <di:waypoint x="3915.0" y="2122" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3787.5" y="2104.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_035_di" bpmnElement="xml_flow_035">
+        <di:waypoint x="3780" y="2146.0" />
+        <di:waypoint x="3780" y="2298" />
+        <di:waypoint x="3988.0" y="2298" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3812.0" y="2280.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_036_di" bpmnElement="xml_flow_036">
+        <di:waypoint x="4095.0" y="2122" />
+        <di:waypoint x="4213.0" y="2122" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_037_di" bpmnElement="xml_flow_037">
+        <di:waypoint x="3195.0" y="2122" />
+        <di:waypoint x="3209.0" y="2122" />
+        <di:waypoint x="3209.0" y="2298" />
+        <di:waypoint x="3240.0" y="2298" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3152.5" y="2280.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_038_di" bpmnElement="xml_flow_038">
+        <di:waypoint x="3105" y="2154.0" />
+        <di:waypoint x="3105" y="2656.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3033.0" y="2387.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_039_di" bpmnElement="xml_flow_039">
+        <di:waypoint x="2295.0" y="1922" />
+        <di:waypoint x="2328.0" y="1922" />
+        <di:waypoint x="2328.0" y="2512" />
+        <di:waypoint x="2406.0" y="2512" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2295.0" y="2494.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_040_di" bpmnElement="xml_flow_040">
+        <di:waypoint x="2454.0" y="2512" />
+        <di:waypoint x="2565.0" y="2512" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_041_di" bpmnElement="xml_flow_041">
+        <di:waypoint x="2430" y="2536.0" />
+        <di:waypoint x="2430" y="2600" />
+        <di:waypoint x="2565.0" y="2600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_042_di" bpmnElement="xml_flow_042">
+        <di:waypoint x="2430" y="2536.0" />
+        <di:waypoint x="2430" y="2688" />
+        <di:waypoint x="2565.0" y="2688" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_043_di" bpmnElement="xml_flow_043">
+        <di:waypoint x="4095.0" y="2122" />
+        <di:waypoint x="4109.0" y="2122" />
+        <di:waypoint x="4109.0" y="2210" />
+        <di:waypoint x="4140.0" y="2210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_044_di" bpmnElement="xml_flow_044">
+        <di:waypoint x="4095.0" y="2122" />
+        <di:waypoint x="4109.0" y="2122" />
+        <di:waypoint x="4109.0" y="2298" />
+        <di:waypoint x="4140.0" y="2298" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_045_di" bpmnElement="xml_flow_045">
+        <di:waypoint x="3420.0" y="2298" />
+        <di:waypoint x="3976.0" y="2298" />
+        <di:waypoint x="3976.0" y="2512" />
+        <di:waypoint x="4140.0" y="2512" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_046_di" bpmnElement="xml_flow_046">
+        <di:waypoint x="4320.0" y="2512" />
+        <di:waypoint x="4431.0" y="2512" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_047_di" bpmnElement="xml_flow_047">
+        <di:waypoint x="4479.0" y="2512" />
+        <di:waypoint x="4590.0" y="2512" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4462.5" y="2494.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_048_di" bpmnElement="xml_flow_048">
+        <di:waypoint x="4455" y="2488.0" />
+        <di:waypoint x="4455" y="2468.0" />
+        <di:waypoint x="4905" y="2468.0" />
+        <di:waypoint x="4905" y="2495.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4608.0" y="2450.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_049_di" bpmnElement="xml_flow_049">
+        <di:waypoint x="4320.0" y="2512" />
+        <di:waypoint x="4419.0" y="2512" />
+        <di:waypoint x="4419.0" y="2688" />
+        <di:waypoint x="4590.0" y="2688" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4432.5" y="2670.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="xml_flow_050_di" bpmnElement="xml_flow_050">
+        <di:waypoint x="3195.0" y="2688" />
+        <di:waypoint x="4590.0" y="2688" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="manual_Pool_di" bpmnElement="manual_Pool" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="24" y="2832" width="5850" height="1110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_Lane0_di" bpmnElement="manual_Lane0" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="2832" width="5820" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_Lane1_di" bpmnElement="manual_Lane1" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="3032" width="5820" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_Lane2_di" bpmnElement="manual_Lane2" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="3232" width="5820" height="390" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_Lane3_di" bpmnElement="manual_Lane3" bioc:fill="#8fdaf0" bioc:stroke="#223642" isHorizontal="true">
+        <dc:Bounds x="54" y="3622" width="5820" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_start_di" bpmnElement="manual_start" bioc:fill="#c6ea83" bioc:stroke="#223642">
+        <dc:Bounds x="163.0" y="2863.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="84" y="2900.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_form_di" bpmnElement="manual_form" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="2848.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_valid_di" bpmnElement="manual_valid" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="606.0" y="2856.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="2907.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_fix_di" bpmnElement="manual_fix" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="315.0" y="2936.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_intent_di" bpmnElement="manual_intent" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1056.0" y="3056.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="984" y="3107.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_draft_di" bpmnElement="manual_draft" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1215.0" y="3136.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_draftend_di" bpmnElement="manual_draftend" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1963.0" y="3151.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="3188.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_waspublic_di" bpmnElement="manual_waspublic" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1506.0" y="3144.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1434" y="3195.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_withdraw_di" bpmnElement="manual_withdraw" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="3136.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_save_di" bpmnElement="manual_save" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1215.0" y="3048.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_finish_di" bpmnElement="manual_finish" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1963.0" y="3063.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="3100.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_dispatch_di" bpmnElement="manual_dispatch" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1731.0" y="3256.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1659" y="3307.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_noprep_di" bpmnElement="manual_noprep" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="1963.0" y="3527.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1884" y="3564.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_url_di" bpmnElement="manual_url" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1890.0" y="3248.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_upload_di" bpmnElement="manual_upload" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1890.0" y="3336.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_inspect_di" bpmnElement="manual_inspect" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="3248.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_score_di" bpmnElement="manual_score" bioc:fill="#ffd18b" bioc:stroke="#223642">
+        <dc:Bounds x="2340.0" y="3248.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_verified_di" bpmnElement="manual_verified" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2565.0" y="3248.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_success_di" bpmnElement="manual_success" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="2856.0" y="3256.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2784" y="3307.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_norefresh_di" bpmnElement="manual_norefresh" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="3088.0" y="3439.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3009" y="3476.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_refresh_di" bpmnElement="manual_refresh" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3015.0" y="3248.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_ready_di" bpmnElement="manual_ready" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="3313.0" y="3263.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3234" y="3300.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_table_di" bpmnElement="manual_table" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2340.0" y="3424.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_zipqueue_di" bpmnElement="manual_zipqueue" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="2115.0" y="3814.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_signalfork_di" bpmnElement="manual_signalfork" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="1506.0" y="3646.0" width="48" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_es_di" bpmnElement="manual_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="3638.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_rdf_di" bpmnElement="manual_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="3726.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_notice_di" bpmnElement="manual_notice" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="1665.0" y="3814.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_refresh_es_di" bpmnElement="manual_refresh_es" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="3336.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_refresh_rdf_di" bpmnElement="manual_refresh_rdf" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="3424.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_derive_di" bpmnElement="manual_derive" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3240.0" y="3638.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_derived_di" bpmnElement="manual_derived" bioc:fill="#ffae49" bioc:stroke="#223642">
+        <dc:Bounds x="3531.0" y="3646.0" width="48" height="48" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3459" y="3697.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_rescore_di" bpmnElement="manual_rescore" bioc:fill="#ffd18b" bioc:stroke="#223642">
+        <dc:Bounds x="3690.0" y="3638.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_zip_di" bpmnElement="manual_zip" bioc:fill="#fff28e" bioc:stroke="#223642">
+        <dc:Bounds x="3690.0" y="3814.0" width="180" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_noderived_di" bpmnElement="manual_noderived" bioc:fill="#f17878" bioc:stroke="#223642">
+        <dc:Bounds x="3988.0" y="3653.0" width="34" height="34" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3909" y="3690.0" width="192" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="manual_flow_000_di" bpmnElement="manual_flow_000">
+        <di:waypoint x="630" y="2904.0" />
+        <di:waypoint x="630" y="2968" />
+        <di:waypoint x="495.0" y="2968" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="490.5" y="2950.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_001_di" bpmnElement="manual_flow_001">
+        <di:waypoint x="405" y="2936.0" />
+        <di:waypoint x="405" y="2912.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_002_di" bpmnElement="manual_flow_002">
+        <di:waypoint x="197.0" y="2880" />
+        <di:waypoint x="315.0" y="2880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_003_di" bpmnElement="manual_flow_003">
+        <di:waypoint x="495.0" y="2880" />
+        <di:waypoint x="606.0" y="2880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_004_di" bpmnElement="manual_flow_004">
+        <di:waypoint x="630" y="2904.0" />
+        <di:waypoint x="630" y="3080" />
+        <di:waypoint x="1056.0" y="3080" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="771.0" y="3062.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_005_di" bpmnElement="manual_flow_005">
+        <di:waypoint x="1080" y="3104.0" />
+        <di:waypoint x="1080" y="3168" />
+        <di:waypoint x="1215.0" y="3168" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1075.5" y="3150.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_006_di" bpmnElement="manual_flow_006">
+        <di:waypoint x="1395.0" y="3168" />
+        <di:waypoint x="1506.0" y="3168" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_007_di" bpmnElement="manual_flow_007">
+        <di:waypoint x="1554.0" y="3168" />
+        <di:waypoint x="1665.0" y="3168" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1537.5" y="3150.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_008_di" bpmnElement="manual_flow_008">
+        <di:waypoint x="1530" y="3144.0" />
+        <di:waypoint x="1530" y="3124.0" />
+        <di:waypoint x="1980" y="3124.0" />
+        <di:waypoint x="1980" y="3151.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1683.0" y="3106.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_009_di" bpmnElement="manual_flow_009">
+        <di:waypoint x="1845.0" y="3168" />
+        <di:waypoint x="1963.0" y="3168" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_010_di" bpmnElement="manual_flow_010">
+        <di:waypoint x="1104.0" y="3080" />
+        <di:waypoint x="1215.0" y="3080" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1087.5" y="3062.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_011_di" bpmnElement="manual_flow_011">
+        <di:waypoint x="1395.0" y="3080" />
+        <di:waypoint x="1963.0" y="3080" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_012_di" bpmnElement="manual_flow_012">
+        <di:waypoint x="1395.0" y="3080" />
+        <di:waypoint x="1653.0" y="3080" />
+        <di:waypoint x="1653.0" y="3280" />
+        <di:waypoint x="1731.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_013_di" bpmnElement="manual_flow_013">
+        <di:waypoint x="1755" y="3304.0" />
+        <di:waypoint x="1755" y="3544" />
+        <di:waypoint x="1963.0" y="3544" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1787.0" y="3526.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_014_di" bpmnElement="manual_flow_014">
+        <di:waypoint x="1779.0" y="3280" />
+        <di:waypoint x="1890.0" y="3280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1762.5" y="3262.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_015_di" bpmnElement="manual_flow_015">
+        <di:waypoint x="1755" y="3304.0" />
+        <di:waypoint x="1755" y="3368" />
+        <di:waypoint x="1890.0" y="3368" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1750.5" y="3350.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_016_di" bpmnElement="manual_flow_016">
+        <di:waypoint x="2070.0" y="3280" />
+        <di:waypoint x="2115.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_017_di" bpmnElement="manual_flow_017">
+        <di:waypoint x="2295.0" y="3280" />
+        <di:waypoint x="2340.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_018_di" bpmnElement="manual_flow_018">
+        <di:waypoint x="2070.0" y="3368" />
+        <di:waypoint x="2205" y="3368" />
+        <di:waypoint x="2205" y="3312.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_019_di" bpmnElement="manual_flow_019">
+        <di:waypoint x="2520.0" y="3280" />
+        <di:waypoint x="2565.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_020_di" bpmnElement="manual_flow_020">
+        <di:waypoint x="2745.0" y="3280" />
+        <di:waypoint x="2856.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_021_di" bpmnElement="manual_flow_021">
+        <di:waypoint x="2904.0" y="3280" />
+        <di:waypoint x="3015.0" y="3280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2887.5" y="3262.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_022_di" bpmnElement="manual_flow_022">
+        <di:waypoint x="2880" y="3304.0" />
+        <di:waypoint x="2880" y="3456" />
+        <di:waypoint x="3088.0" y="3456" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2912.0" y="3438.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_023_di" bpmnElement="manual_flow_023">
+        <di:waypoint x="3195.0" y="3280" />
+        <di:waypoint x="3313.0" y="3280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_024_di" bpmnElement="manual_flow_024">
+        <di:waypoint x="2295.0" y="3280" />
+        <di:waypoint x="2309.0" y="3280" />
+        <di:waypoint x="2309.0" y="3456" />
+        <di:waypoint x="2340.0" y="3456" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2252.5" y="3438.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_025_di" bpmnElement="manual_flow_025">
+        <di:waypoint x="2205" y="3312.0" />
+        <di:waypoint x="2205" y="3814.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2133.0" y="3545.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_026_di" bpmnElement="manual_flow_026">
+        <di:waypoint x="1395.0" y="3080" />
+        <di:waypoint x="1409.0" y="3080" />
+        <di:waypoint x="1409.0" y="3670" />
+        <di:waypoint x="1506.0" y="3670" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1385.5" y="3652.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_027_di" bpmnElement="manual_flow_027">
+        <di:waypoint x="1554.0" y="3670" />
+        <di:waypoint x="1665.0" y="3670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_028_di" bpmnElement="manual_flow_028">
+        <di:waypoint x="1530" y="3694.0" />
+        <di:waypoint x="1530" y="3758" />
+        <di:waypoint x="1665.0" y="3758" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_029_di" bpmnElement="manual_flow_029">
+        <di:waypoint x="1530" y="3694.0" />
+        <di:waypoint x="1530" y="3846" />
+        <di:waypoint x="1665.0" y="3846" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_030_di" bpmnElement="manual_flow_030">
+        <di:waypoint x="3195.0" y="3280" />
+        <di:waypoint x="3209.0" y="3280" />
+        <di:waypoint x="3209.0" y="3368" />
+        <di:waypoint x="3240.0" y="3368" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_031_di" bpmnElement="manual_flow_031">
+        <di:waypoint x="3195.0" y="3280" />
+        <di:waypoint x="3209.0" y="3280" />
+        <di:waypoint x="3209.0" y="3456" />
+        <di:waypoint x="3240.0" y="3456" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_032_di" bpmnElement="manual_flow_032">
+        <di:waypoint x="2520.0" y="3456" />
+        <di:waypoint x="3076.0" y="3456" />
+        <di:waypoint x="3076.0" y="3670" />
+        <di:waypoint x="3240.0" y="3670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_033_di" bpmnElement="manual_flow_033">
+        <di:waypoint x="3420.0" y="3670" />
+        <di:waypoint x="3531.0" y="3670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_034_di" bpmnElement="manual_flow_034">
+        <di:waypoint x="3579.0" y="3670" />
+        <di:waypoint x="3690.0" y="3670" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3562.5" y="3652.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_035_di" bpmnElement="manual_flow_035">
+        <di:waypoint x="3555" y="3646.0" />
+        <di:waypoint x="3555" y="3626.0" />
+        <di:waypoint x="4005" y="3626.0" />
+        <di:waypoint x="4005" y="3653.0" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3708.0" y="3608.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_036_di" bpmnElement="manual_flow_036">
+        <di:waypoint x="3420.0" y="3670" />
+        <di:waypoint x="3519.0" y="3670" />
+        <di:waypoint x="3519.0" y="3846" />
+        <di:waypoint x="3690.0" y="3846" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3532.5" y="3828.0" width="144" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="manual_flow_037_di" bpmnElement="manual_flow_037">
+        <di:waypoint x="2295.0" y="3846" />
+        <di:waypoint x="3690.0" y="3846" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
